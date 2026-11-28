@@ -8,9 +8,14 @@ export type OrderStatus =
   | 'COLLECTED'
   | 'CANCELLED';
 
-export type PaymentMethod = 'MOCK_PAYMENT' | 'CASH' | 'UPI' | 'RAZORPAY';
+export type PaymentMethod = 'MOCK_PAYMENT' | 'CASH' | 'UPI';
 
-export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+export type PaymentStatus =
+  | 'PENDING'
+  | 'PENDING_VERIFICATION'
+  | 'SUCCESS'
+  | 'FAILED'
+  | 'REFUNDED';
 
 export type WasteReason =
   | 'OVERPRODUCTION'

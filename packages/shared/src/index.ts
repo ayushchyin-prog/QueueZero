@@ -65,6 +65,14 @@ export interface GiftRewardInput {
   rewardValue: number;
 }
 
+export function splitGstAmounts(taxAmount: number) {
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const totalGst = round2(Math.max(0, taxAmount));
+  const cgstAmount = round2(totalGst / 2);
+  const sgstAmount = round2(totalGst - cgstAmount);
+  return { cgstAmount, sgstAmount, taxAmount: totalGst };
+}
+
 export function calculateOrderPricing(
   subtotal: number,
   isFirstOrder: boolean,
@@ -91,7 +99,9 @@ export function calculateOrderPricing(
   }
 
   const discountedSubtotal = round2(Math.max(0, cleanSubtotal - discountAmount));
-  const taxAmount = round2(discountedSubtotal * 0.05);
+  const cgstAmount = round2(discountedSubtotal * 0.025);
+  const sgstAmount = round2(discountedSubtotal * 0.025);
+  const taxAmount = round2(cgstAmount + sgstAmount);
   const totalAmount = round2(discountedSubtotal + taxAmount);
 
   return {
@@ -100,6 +110,8 @@ export function calculateOrderPricing(
     discountAmount,
     cashbackAmount,
     promoCodeApplied,
+    cgstAmount,
+    sgstAmount,
     taxAmount,
     totalAmount,
   };

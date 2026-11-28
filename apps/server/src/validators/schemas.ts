@@ -37,7 +37,7 @@ export const cartUpdateItemSchema = z.object({
 export const createOrderSchema = z.object({
   canteenId: z.string().uuid(),
   pickupSlotId: z.string().uuid().optional().nullable(),
-  paymentMethod: z.enum(['MOCK_PAYMENT', 'CASH', 'UPI', 'RAZORPAY']),
+  paymentMethod: z.enum(['MOCK_PAYMENT', 'CASH', 'UPI']),
   specialInstructions: z.string().trim().max(300).optional(),
   idempotencyKey: z.string().trim().min(6).max(100).optional(),
   giftCode: z.string().trim().max(32).optional(),
@@ -65,6 +65,16 @@ export const verifyPaymentSchema = z.object({
   simulateFailure: z.boolean().optional(),
 });
 
+export const submitUpiPaymentSchema = z.object({
+  orderId: z.string().uuid(),
+  utrNumber: z.string().trim().max(64).optional(),
+});
+
+export const adminVerifyUpiSchema = z.object({
+  approved: z.boolean(),
+  note: z.string().trim().max(300).optional(),
+});
+
 export const updateOrderStatusSchema = z.object({
   status: z.enum(['RECEIVED', 'PREPARING', 'READY', 'COLLECTED', 'CANCELLED']),
   note: z.string().trim().max(300).optional(),
@@ -79,6 +89,10 @@ export const verifyPickupSchema = z.object({
 
 export const toggleMenuAvailabilitySchema = z.object({
   isAvailable: z.boolean(),
+});
+
+export const toggleMenuSpecialSchema = z.object({
+  isSpecial: z.boolean(),
 });
 
 export const createMenuItemSchema = z.object({

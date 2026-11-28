@@ -35,7 +35,16 @@ export const listMenuItems = asyncHandler(async (req: Request, res: Response) =>
       ...(canteenId ? { canteenId } : {}),
       ...(vegOnly ? { isVeg: true } : {}),
       ...(availableOnly ? { isAvailable: true } : {}),
-      ...(category ? { category: { slug: category } } : {}),
+      ...(category === 'todays-special'
+        ? {
+            OR: [
+              { category: { slug: 'todays-special' } },
+              { tags: { has: "Today's Special" } },
+            ],
+          }
+        : category
+          ? { category: { slug: category } }
+          : {}),
       ...(search
         ? {
             OR: [
@@ -140,4 +149,42 @@ export const createMenuItem = asyncHandler(async (req: Request, res: Response) =
     include: { category: true },
   });
   return sendSuccess(res, created, 'Menu item created', 201);
+});
+
+export const toggleTodaysSpecial = asyncHandler(async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const { isSpecial } = req.body as { isSpecial: boolean };
+
+  const existing = await prisma.menuItem.findUnique({
+    where: { id },
+    include: { category: true },
+  });
+  if (!existing) throw new AppError('Menu item not found.', 404, 'NOT_FOUND');
+
+  const tagLabel = "Today's Special";
+  const nextTags = isSpecial
+    ? Array.from(new Set([...existing.tags, tagLabel]))
+    : existing.tags.filter((t) => t !== tagLabel);
+
+  const updated = await prisma.menuItem.update({
+    where: { id },
+    data: { tags: nextTags },
+    include: { category: true },
+  });
+
+  emitMenuAvailabilityEvent(updated.canteenId, updated.id, updated.isAvailable);
+  await recordAuditLog({
+    actorId: req.user!.id,
+    action: 'MENU_SPECIAL_UPDATED',
+    entity: 'MenuItem',
+    entityId: updated.id,
+    oldValue: { tags: existing.tags },
+    newValue: { tags: updated.tags, isSpecial },
+  });
+
+  return sendSuccess(
+    res,
+    updated,
+    `${updated.name} ${isSpecial ? "added to Today's Special" : "removed from Today's Special"}`
+  );
 });

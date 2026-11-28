@@ -24,8 +24,7 @@ const envSchema = z.object({
     .string()
     .min(16)
     .default('dev-only-qr-hmac-secret-key-change-in-production'),
-  PAYMENT_PROVIDER: z.enum(['mock', 'razorpay']).default('mock'),
-  PAYMENT_KEY: z.string().optional(),
+  PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
   PAYMENT_SECRET: z.string().optional(),
   AI_SERVICE_URL: z.string().optional(),
 });

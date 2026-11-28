@@ -1,11 +1,43 @@
 import { OrderStatus } from '../types';
 
+export function round2(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
 export function formatCurrency(amount: number): string {
-  const rounded = Math.round(amount * 100) / 100;
+  const rounded = round2(amount);
   return `₹${rounded.toLocaleString('en-IN', {
     minimumFractionDigits: rounded % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+export function formatExactCurrency(amount: number): string {
+  const rounded = round2(amount);
+  return `₹${rounded.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function splitGst(taxAmount: number, explicitCgst?: number, explicitSgst?: number) {
+  if (typeof explicitCgst === 'number' && typeof explicitSgst === 'number') {
+    const cgst = round2(explicitCgst);
+    const sgst = round2(explicitSgst);
+    return {
+      cgstAmount: cgst,
+      sgstAmount: sgst,
+      totalGst: round2(cgst + sgst),
+    };
+  }
+  const total = round2(Math.max(0, taxAmount));
+  const cgst = round2(total / 2);
+  const sgst = round2(total - cgst);
+  return {
+    cgstAmount: cgst,
+    sgstAmount: sgst,
+    totalGst: total,
+  };
 }
 
 export function formatTime(isoOrDate: string | Date): string {

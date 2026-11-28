@@ -152,46 +152,69 @@ export const getAuditLogs = asyncHandler(async (_req: Request, res: Response) =>
 });
 
 export const getAdminOverview = asyncHandler(async (_req: Request, res: Response) => {
-  const [students, staff, canteens, menuCount, lowStockItems, recentLogs] = await Promise.all([
-    prisma.user.findMany({
-      where: { role: 'STUDENT' },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        isActive: true,
-        createdAt: true,
-        studentProfile: { select: { rollNumber: true, department: true, year: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    }),
-    prisma.user.findMany({
-      where: { role: { in: ['STAFF', 'MANAGER'] } },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        isActive: true,
-        staffProfile: { select: { employeeCode: true, designation: true } },
-      },
-      orderBy: { createdAt: 'asc' },
-    }),
-    prisma.canteen.findMany({
-      include: { counters: true },
-    }),
-    prisma.menuItem.count(),
-    prisma.inventoryItem.findMany({
-      orderBy: { currentStock: 'asc' },
-    }),
-    prisma.auditLog.findMany({
-      include: { actor: { select: { name: true, role: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: 25,
-    }),
-  ]);
+  const [students, staff, canteens, menuCount, lowStockItems, recentLogs, pendingUpiPayments] =
+    await Promise.all([
+      prisma.user.findMany({
+        where: { role: 'STUDENT' },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          isActive: true,
+          createdAt: true,
+          studentProfile: { select: { rollNumber: true, department: true, year: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
+      prisma.user.findMany({
+        where: { role: { in: ['STAFF', 'MANAGER'] } },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+          staffProfile: { select: { employeeCode: true, designation: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      prisma.canteen.findMany({
+        include: { counters: true },
+      }),
+      prisma.menuItem.count(),
+      prisma.inventoryItem.findMany({
+        orderBy: { currentStock: 'asc' },
+      }),
+      prisma.auditLog.findMany({
+        include: { actor: { select: { name: true, role: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+      }),
+      prisma.payment.findMany({
+        where: {
+          method: 'UPI',
+          status: { in: ['PENDING', 'PENDING_VERIFICATION'] },
+          order: { status: { not: 'CANCELLED' } },
+        },
+        include: {
+          order: {
+            select: {
+              id: true,
+              orderNumber: true,
+              totalAmount: true,
+              status: true,
+              createdAt: true,
+              user: { select: { id: true, name: true, email: true } },
+              token: { select: { tokenCode: true } },
+            },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 30,
+      }),
+    ]);
 
   const lowStockCount = lowStockItems.filter((i) => i.currentStock <= i.minStock).length;
 
@@ -203,11 +226,13 @@ export const getAdminOverview = asyncHandler(async (_req: Request, res: Response
         staff: staff.length,
         menuItems: menuCount,
         lowStock: lowStockCount,
+        pendingUpi: pendingUpiPayments.length,
       },
       students,
       staff,
       canteens,
       recentLogs,
+      pendingUpiPayments,
     },
     'Admin overview fetched'
   );

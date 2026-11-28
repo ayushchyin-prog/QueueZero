@@ -28,11 +28,11 @@ enum PaymentMethod {
   MOCK_PAYMENT
   CASH
   UPI
-  RAZORPAY
 }
 
 enum PaymentStatus {
   PENDING
+  PENDING_VERIFICATION
   SUCCESS
   FAILED
   REFUNDED
@@ -374,6 +374,8 @@ model Payment {
   providerOrderId   String?
   providerPaymentId String?
   providerSignature String?
+  utrNumber         String?
+  upiSubmittedAt    DateTime?
   failureReason     String?
   paidAt            DateTime?
   refundedAt        DateTime?

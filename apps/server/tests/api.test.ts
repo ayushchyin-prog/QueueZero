@@ -43,7 +43,13 @@ vi.mock('@smart-canteen/database', () => ({
     COLLECTED: 'COLLECTED',
     CANCELLED: 'CANCELLED',
   },
-  PaymentStatus: { PENDING: 'PENDING', SUCCESS: 'SUCCESS', FAILED: 'FAILED', REFUNDED: 'REFUNDED' },
+  PaymentStatus: {
+    PENDING: 'PENDING',
+    PENDING_VERIFICATION: 'PENDING_VERIFICATION',
+    SUCCESS: 'SUCCESS',
+    FAILED: 'FAILED',
+    REFUNDED: 'REFUNDED',
+  },
   Prisma: { PrismaClientKnownRequestError: class extends Error {} },
 }));
 
@@ -438,14 +444,22 @@ describe('Smart Canteen API & Business Rules', () => {
     expect(overviewForbidden.status).toBe(403);
   });
 
-  it('applies 20% instant discount (up to ₹40) and 10% cashback (up to ₹25) on first order only', () => {
+  it('applies 20% instant discount (up to ₹40) and 10% cashback (up to ₹25) and splits GST into CGST (2.5%) + SGST (2.5%)', () => {
     const first = calculateOrderPricing(150, true);
     expect(first.isFirstOrder).toBe(true);
     expect(first.discountAmount).toBe(30);
     expect(first.cashbackAmount).toBe(15);
     expect(first.promoCodeApplied).toBe('FIRST20');
+    expect(first.cgstAmount).toBe(3);
+    expect(first.sgstAmount).toBe(3);
     expect(first.taxAmount).toBe(6); // 5% of (150 - 30 = 120)
     expect(first.totalAmount).toBe(126);
+
+    const exactSplit = calculateOrderPricing(200, false);
+    expect(exactSplit.cgstAmount).toBe(5);
+    expect(exactSplit.sgstAmount).toBe(5);
+    expect(exactSplit.taxAmount).toBe(10);
+    expect(exactSplit.totalAmount).toBe(210);
 
     const capped = calculateOrderPricing(400, true);
     expect(capped.discountAmount).toBe(40);
@@ -456,6 +470,8 @@ describe('Smart Canteen API & Business Rules', () => {
     expect(repeat.discountAmount).toBe(0);
     expect(repeat.cashbackAmount).toBe(0);
     expect(repeat.promoCodeApplied).toBeNull();
+    expect(repeat.cgstAmount).toBe(3.75);
+    expect(repeat.sgstAmount).toBe(3.75);
     expect(repeat.totalAmount).toBe(157.5);
 
     const repeatDiscountGift = calculateOrderPricing(150, false, {
@@ -466,6 +482,8 @@ describe('Smart Canteen API & Business Rules', () => {
     expect(repeatDiscountGift.discountAmount).toBe(20);
     expect(repeatDiscountGift.cashbackAmount).toBe(0);
     expect(repeatDiscountGift.promoCodeApplied).toBe('GIFT-TEST1');
+    expect(repeatDiscountGift.cgstAmount).toBe(3.25);
+    expect(repeatDiscountGift.sgstAmount).toBe(3.25);
     expect(repeatDiscountGift.taxAmount).toBe(6.5);
     expect(repeatDiscountGift.totalAmount).toBe(136.5);
 
@@ -478,5 +496,59 @@ describe('Smart Canteen API & Business Rules', () => {
     expect(repeatCashbackGift.cashbackAmount).toBe(18);
     expect(repeatCashbackGift.promoCodeApplied).toBe('GIFT-CASH1');
     expect(repeatCashbackGift.totalAmount).toBe(157.5);
+  });
+
+  it('rejects RAZORPAY payment method and supports UPI submit leaving status PENDING_VERIFICATION', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'stu-1',
+      email: 'student1@campus.edu',
+      name: 'Aarav',
+      role: 'STUDENT',
+      isActive: true,
+      staffProfile: null,
+    });
+    const stuToken = makeToken('stu-1', 'STUDENT');
+
+    const rzpRes = await invokeApp({
+      method: 'POST',
+      url: '/api/orders',
+      headers: { authorization: `Bearer ${stuToken}` },
+      body: {
+        canteenId: '11111111-1111-4111-8111-111111111111',
+        paymentMethod: 'RAZORPAY',
+        items: [{ menuItemId: '22222222-2222-4222-8222-222222222222', quantity: 1 }],
+      },
+    });
+    expect(rzpRes.status).toBe(400);
+
+    mockPrisma.order.findUnique.mockResolvedValueOnce({
+      id: '44444444-4444-4444-8444-444444444444',
+      userId: 'stu-1',
+      status: 'PLACED',
+      payment: { id: 'pay-1', method: 'UPI', status: 'PENDING' },
+    });
+    mockPrisma.payment.update.mockResolvedValueOnce({
+      id: 'pay-1',
+      status: 'PENDING_VERIFICATION',
+    });
+    mockPrisma.order.findUniqueOrThrow.mockResolvedValueOnce({
+      id: '44444444-4444-4444-8444-444444444444',
+      status: 'PLACED',
+      payment: { id: 'pay-1', method: 'UPI', status: 'PENDING_VERIFICATION', utrNumber: 'UTR123456' },
+      items: [],
+    });
+
+    const upiRes = await invokeApp({
+      method: 'POST',
+      url: '/api/payments/upi/submit',
+      headers: { authorization: `Bearer ${stuToken}` },
+      body: {
+        orderId: '44444444-4444-4444-8444-444444444444',
+        utrNumber: 'UTR123456',
+      },
+    });
+    expect(upiRes.status).toBe(200);
+    expect(upiRes.body.data.status).toBe('PLACED');
+    expect(upiRes.body.data.payment.status).toBe('PENDING_VERIFICATION');
   });
 });

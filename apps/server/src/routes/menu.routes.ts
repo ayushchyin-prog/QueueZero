@@ -2,7 +2,11 @@ import { Router } from 'express';
 import * as menuCtrl from '../controllers/menu.controller';
 import { authenticate, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { createMenuItemSchema, toggleMenuAvailabilitySchema } from '../validators/schemas';
+import {
+  createMenuItemSchema,
+  toggleMenuAvailabilitySchema,
+  toggleMenuSpecialSchema,
+} from '../validators/schemas';
 
 const router = Router();
 
@@ -25,6 +29,13 @@ router.patch(
   requireRole('STAFF', 'MANAGER', 'ADMIN'),
   validate({ body: toggleMenuAvailabilitySchema }),
   menuCtrl.toggleAvailability
+);
+router.patch(
+  '/:id/special',
+  authenticate,
+  requireRole('MANAGER', 'ADMIN'),
+  validate({ body: toggleMenuSpecialSchema }),
+  menuCtrl.toggleTodaysSpecial
 );
 
 export default router;

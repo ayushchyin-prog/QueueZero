@@ -6,7 +6,11 @@ import {
   PaymentStatus,
   prisma,
 } from '@smart-canteen/database';
-import { calculateOrderPricing, canTransitionOrderStatus } from '@smart-canteen/shared';
+import {
+  calculateOrderPricing,
+  canTransitionOrderStatus,
+  splitGstAmounts,
+} from '@smart-canteen/shared';
 import { NowServingSnapshot } from '@smart-canteen/types';
 import { AppError } from '../utils/AppError';
 import {
@@ -205,7 +209,8 @@ export async function createOrder(input: CreateOrderInput) {
       const qrDataUrl = existing.token
         ? await generateQrDataUrl(existing.token.tokenCode, existing.token.qrSignature)
         : null;
-      return { ...existing, qrDataUrl, deduplicated: true };
+      const gst = splitGstAmounts(existing.taxAmount ?? 0);
+      return { ...existing, ...gst, qrDataUrl, deduplicated: true };
     }
   }
 
@@ -511,7 +516,13 @@ export async function createOrder(input: CreateOrderInput) {
     data: { orderId: createdOrder.id, tokenCode: createdOrder.token?.tokenCode },
   });
 
-  return { ...createdOrder, qrDataUrl, deduplicated: false };
+  return {
+    ...createdOrder,
+    cgstAmount: splitGstAmounts(createdOrder.taxAmount).cgstAmount,
+    sgstAmount: splitGstAmounts(createdOrder.taxAmount).sgstAmount,
+    qrDataUrl,
+    deduplicated: false,
+  };
 }
 
 export async function getOrderDetails(
@@ -568,7 +579,9 @@ export async function getOrderDetails(
     ? await generateQrDataUrl(order.token.tokenCode, order.token.qrSignature)
     : null;
 
-  return { ...order, qrDataUrl, queueInfo };
+  const gst = splitGstAmounts(order.taxAmount);
+
+  return { ...order, ...gst, qrDataUrl, queueInfo };
 }
 
 export async function transitionOrderStatus(params: {

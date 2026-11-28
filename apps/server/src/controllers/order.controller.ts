@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '@smart-canteen/database';
+import { splitGstAmounts } from '@smart-canteen/shared';
 import {
   calculateDynamicQueueEstimate,
   createOrder,
@@ -73,7 +74,8 @@ export const getMyOrders = asyncHandler(async (req: Request, res: Response) => {
         o.status,
         ownMaxPrep
       );
-      return { ...o, queueInfo };
+      const gst = splitGstAmounts(o.taxAmount);
+      return { ...o, ...gst, queueInfo };
     })
   );
 

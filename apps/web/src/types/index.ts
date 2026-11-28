@@ -8,8 +8,13 @@ export type OrderStatus =
   | 'COLLECTED'
   | 'CANCELLED';
 
-export type PaymentMethod = 'MOCK_PAYMENT' | 'CASH' | 'UPI' | 'RAZORPAY';
-export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+export type PaymentMethod = 'MOCK_PAYMENT' | 'CASH' | 'UPI';
+export type PaymentStatus =
+  | 'PENDING'
+  | 'PENDING_VERIFICATION'
+  | 'SUCCESS'
+  | 'FAILED'
+  | 'REFUNDED';
 
 export interface User {
   id: string;
@@ -102,6 +107,8 @@ export interface CartSummary {
   availableGiftCards?: GiftScratchCard[];
   appliedGiftCard?: GiftScratchCard | null;
   giftCodeError?: string | null;
+  cgstAmount?: number;
+  sgstAmount?: number;
   taxAmount: number;
   totalAmount: number;
 }
@@ -137,6 +144,8 @@ export interface Order {
   discountAmount?: number;
   cashbackAmount?: number;
   promoCodeApplied?: string | null;
+  cgstAmount?: number;
+  sgstAmount?: number;
   taxAmount: number;
   totalAmount: number;
   specialInstructions?: string | null;
@@ -159,7 +168,12 @@ export interface Order {
     method: PaymentMethod;
     status: PaymentStatus;
     amount: number;
+    provider?: string | null;
     providerOrderId?: string | null;
+    providerPaymentId?: string | null;
+    utrNumber?: string | null;
+    upiSubmittedAt?: string | null;
+    failureReason?: string | null;
   } | null;
   token?: {
     id: string;

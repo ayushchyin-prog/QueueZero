@@ -163,6 +163,7 @@ async function main() {
 
   // 3. Categories
   const categoryDefs = [
+    { name: "Today's Special", slug: 'todays-special', sortOrder: 0 },
     { name: 'Breakfast', slug: 'breakfast', sortOrder: 1 },
     { name: 'Lunch', slug: 'lunch', sortOrder: 2 },
     { name: 'Snacks', slug: 'snacks', sortOrder: 3 },
@@ -213,8 +214,47 @@ async function main() {
     }
   }
 
-  // 5. 22 Menu Items
+  // 5. Menu Items (including Today's Special items)
   const menuDefs = [
+    {
+      name: 'Chef Special Paneer Tikka Roll',
+      slug: 'chef-special-paneer-tikka-roll',
+      cat: 'todays-special',
+      price: 85,
+      prepTimeMins: 8,
+      isVeg: true,
+      isAvailable: true,
+      tags: ["Today's Special", 'Chef Choice'],
+      description: 'Char-grilled smoky paneer tikka wrapped in flaky paratha with mint mayo and pickled onions.',
+      imageUrl: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=600&q=80',
+      invSku: 'INV-PANEER',
+    },
+    {
+      name: 'Special Crispy Cheese Masala Dosa',
+      slug: 'special-crispy-cheese-masala-dosa',
+      cat: 'todays-special',
+      price: 75,
+      prepTimeMins: 8,
+      isVeg: true,
+      isAvailable: true,
+      tags: ["Today's Special", 'Bestseller'],
+      description: 'Golden butter-roasted dosa layered with spiced potato masala, melted cheese, and fresh chutneys.',
+      imageUrl: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=600&q=80',
+      invSku: 'INV-BATTER',
+    },
+    {
+      name: 'Chef Special Butter Chicken Bowl',
+      slug: 'chef-special-butter-chicken-bowl',
+      cat: 'todays-special',
+      price: 155,
+      prepTimeMins: 10,
+      isVeg: false,
+      isAvailable: true,
+      tags: ["Today's Special", 'Signature'],
+      description: 'Creamy spiced butter chicken served over fragrant saffron basmati rice with kachumber salad.',
+      imageUrl: 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=600&q=80',
+      invSku: 'INV-RICE',
+    },
     {
       name: 'Masala Dosa',
       slug: 'masala-dosa',
