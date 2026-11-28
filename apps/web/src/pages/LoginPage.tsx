@@ -28,6 +28,7 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
@@ -85,6 +86,26 @@ export function LoginPage() {
               Sign In
             </Button>
           </form>
+
+          {import.meta.env.DEV && (
+            <div className="mt-5 border-t border-slate-200 pt-4">
+              <p className="text-center text-xs text-slate-500">
+                Local demo student: student1@campus.edu
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-2 w-full"
+                onClick={() => {
+                  setValue('email', 'student1@campus.edu');
+                  setValue('password', 'CampusDevPassword!2026');
+                  setServerError('');
+                }}
+              >
+                Fill Demo Student Login
+              </Button>
+            </div>
+          )}
 
           <p className="mt-4 text-center text-xs text-slate-600">
             New student?{' '}

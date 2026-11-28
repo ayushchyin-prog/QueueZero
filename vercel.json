@@ -1,16 +1,50 @@
 {
-  "$schema": "https://openapi.vercel.com/vercel.json",
-  "installCommand": "npm install",
-  "buildCommand": "npm run db:generate && npm run build",
-  "outputDirectory": "apps/web/dist",
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "node_modules/.prisma/**"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "ai-service": {
+      "root": "apps/ai-service",
+      "framework": "fastapi"
+    },
+    "server": {
+      "root": "apps/server",
+      "framework": "express",
+      "entrypoint": "api/index.js",
+      "installCommand": "cd ../.. && npm install",
+      "buildCommand": "cd ../.. && npm run db:generate && npm run build --workspace=@smart-canteen/types && npm run build --workspace=@smart-canteen/shared && npm run build --workspace=@smart-canteen/database && npm run build --workspace=@smart-canteen/server",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "ai-service",
+          "format": "url",
+          "env": "AI_SERVICE_URL"
+        }
+      ]
+    },
+    "web": {
+      "root": "apps/web",
+      "framework": "vite",
+      "installCommand": "cd ../.. && npm install",
+      "buildCommand": "cd ../.. && npm run build --workspace=@smart-canteen/web"
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/health", "destination": "/api" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/health",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }

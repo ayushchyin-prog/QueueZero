@@ -12,7 +12,7 @@ const { mockPrisma } = vi.hoisted(() => ({
     refreshToken: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     canteen: { findUnique: vi.fn(), findFirst: vi.fn() },
     menuItem: { findMany: vi.fn(), findUnique: vi.fn() },
-    pickupSlot: { findUnique: vi.fn(), updateMany: vi.fn() },
+    pickupSlot: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
     cart: { findUnique: vi.fn(), deleteMany: vi.fn() },
     order: {
       findUnique: vi.fn(),
@@ -142,6 +142,40 @@ describe('Smart Canteen API & Business Rules', () => {
     const res = await invokeApp({ method: 'GET', url: '/health' });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok' });
+  });
+
+  it('only returns pickup slots that have not started yet', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 15, 12, 0));
+    const slotDate = new Date(2026, 0, 15);
+    mockPrisma.pickupSlot.findMany.mockResolvedValue([
+      {
+        id: 'past',
+        slotDate,
+        startTime: '11:45',
+        maxCapacity: 25,
+        bookedCount: 0,
+      },
+      {
+        id: 'future',
+        slotDate,
+        startTime: '12:15',
+        maxCapacity: 25,
+        bookedCount: 0,
+      },
+    ]);
+
+    try {
+      const res = await invokeApp({
+        method: 'GET',
+        url: '/api/menu/slots/available',
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.map((slot: { id: string }) => slot.id)).toEqual(['future']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('enforces valid order status transitions and blocks cancelled orders from becoming READY', () => {

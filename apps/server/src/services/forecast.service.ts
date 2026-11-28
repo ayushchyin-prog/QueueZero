@@ -46,7 +46,7 @@ export async function generateDemandForecast(
   // Optional Python FastAPI ML microservice delegation if running
   if (env.AI_SERVICE_URL) {
     try {
-      const resp = await fetch(`${env.AI_SERVICE_URL}/predict`, {
+      const resp = await fetch(new URL('predict', env.AI_SERVICE_URL), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -35,7 +35,6 @@ A full-stack campus canteen pre-ordering, digital token, QR verification, live k
 
 ```text
 smart-canteen/
-├── api/                     # Vercel serverless Express entrypoint
 ├── apps/
 │   ├── web/                 # React 18 + Vite + Tailwind + Framer Motion + TanStack Query + Recharts
 │   ├── server/              # Express + TypeScript + Socket.IO + Prisma + JWT/RBAC + Vitest
@@ -165,4 +164,4 @@ Services exposed:
 
 ### Vercel
 
-`vercel.json` and `api/index.js` are configured to build all workspaces (`npm run db:generate && npm run build`), serve the static frontend from `apps/web/dist`, and route `/api/*` and `/health` through the Express serverless handler. Set your production `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `QR_SIGNING_SECRET`, and `CLIENT_URL` in your Vercel project environment variables.
+`vercel.json` deploys the Vite frontend and Express API as public services, with `/api/*` and `/health` routed to the API. The FastAPI forecasting service is internal and is reached by the API through Vercel's `AI_SERVICE_URL` service binding. Set your production `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `QR_SIGNING_SECRET`, and `CLIENT_URL` in the Vercel project environment variables.

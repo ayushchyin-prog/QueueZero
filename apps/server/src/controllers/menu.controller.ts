@@ -90,11 +90,19 @@ export const getPickupSlots = asyncHandler(async (req: Request, res: Response) =
     orderBy: { startTime: 'asc' },
   });
 
-  const formatted = slots.map((s) => ({
-    ...s,
-    availableCount: Math.max(0, s.maxCapacity - s.bookedCount),
-    isFull: s.bookedCount >= s.maxCapacity,
-  }));
+  const now = new Date();
+  const formatted = slots
+    .filter((slot) => {
+      const [hours, minutes] = slot.startTime.split(':').map(Number);
+      const startsAt = new Date(slot.slotDate);
+      startsAt.setHours(hours, minutes, 0, 0);
+      return startsAt > now;
+    })
+    .map((s) => ({
+      ...s,
+      availableCount: Math.max(0, s.maxCapacity - s.bookedCount),
+      isFull: s.bookedCount >= s.maxCapacity,
+    }));
 
   return sendSuccess(res, formatted, 'Pickup slots fetched');
 });

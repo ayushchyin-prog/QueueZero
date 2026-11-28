@@ -28,6 +28,7 @@ export function AdminLoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
@@ -89,6 +90,26 @@ export function AdminLoginPage() {
                 Enter Admin Portal
               </Button>
             </form>
+
+            {import.meta.env.DEV && (
+              <div className="mt-5 border-t border-slate-200 pt-4">
+                <p className="text-xs text-slate-500">
+                  Local demo manager: manager@campus.edu
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2 w-full"
+                  onClick={() => {
+                    setValue('username', 'manager@campus.edu');
+                    setValue('password', 'CampusDevPassword!2026');
+                    setServerError('');
+                  }}
+                >
+                  Fill Demo Manager Login
+                </Button>
+              </div>
+            )}
           </div>
         </Card>
       </div>

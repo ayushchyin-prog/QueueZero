@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QRCodeSVG } from 'qrcode.react';
 import { MenuCard } from '../components/menu/MenuCard';
 import { StatusTimeline } from '../components/orders/StatusTimeline';
 import { QRCodeCard } from '../components/orders/QRCodeCard';
 import { MenuItem } from '../types';
+import { buildUpiPaymentUri, findRecoverableUpiOrder } from '../utils/payment';
 
 const sampleItem: MenuItem = {
   id: 'item-1',
@@ -69,5 +71,38 @@ describe('Frontend Core Components', () => {
     expect(screen.getByText('A102')).toBeInTheDocument();
     expect(screen.getByText('SC-2026-00102')).toBeInTheDocument();
     expect(screen.getByText('Counter 2')).toBeInTheDocument();
+  });
+
+  it('builds an order-specific UPI payment QR payload with the exact amount', () => {
+    const uri = buildUpiPaymentUri({
+      payeeAddress: 'merchant@ybl',
+      payeeName: 'CampusBite',
+      amount: 162.76,
+      orderId: 'order-123',
+      orderNumber: 'SC-2026-00123',
+    });
+    const payment = new URL(uri);
+    const { container } = render(<QRCodeSVG value={uri} size={224} />);
+
+    expect(payment.protocol).toBe('upi:');
+    expect(payment.hostname).toBe('pay');
+    expect(payment.searchParams.get('pa')).toBe('merchant@ybl');
+    expect(payment.searchParams.get('am')).toBe('162.76');
+    expect(payment.searchParams.get('cu')).toBe('INR');
+    expect(payment.searchParams.get('tr')).toBe('order-123');
+    expect(payment.searchParams.get('tn')).toBe('Order SC-2026-00123');
+    expect(container.querySelector('svg')).toBeInTheDocument();
+  });
+
+  it('recovers the latest eligible UPI payment but skips paid and cancelled orders', () => {
+    const orders = [
+      { id: 'paid', status: 'PLACED', payment: { method: 'UPI', status: 'SUCCESS' } },
+      { id: 'cancelled', status: 'CANCELLED', payment: { method: 'UPI', status: 'PENDING' } },
+      { id: 'pending', status: 'PLACED', payment: { method: 'UPI', status: 'PENDING' } },
+      { id: 'mock', status: 'PLACED', payment: { method: 'MOCK_PAYMENT', status: 'PENDING' } },
+    ];
+
+    expect(findRecoverableUpiOrder(orders)?.id).toBe('pending');
+    expect(findRecoverableUpiOrder([])).toBeNull();
   });
 });

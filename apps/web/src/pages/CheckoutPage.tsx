@@ -10,6 +10,7 @@ import {
   Smartphone,
   Wallet,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { apiClient, getErrorMessage } from '../api/client';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -18,6 +19,8 @@ import { formatCurrency } from '../utils/format';
 import { MainLayout } from '../layouts/MainLayout';
 import { Badge, Card, EmptyState, LoadingSkeleton } from '../components/ui/Primitives';
 import { Button } from '../components/ui/Button';
+import { Order } from '../types';
+import { buildUpiPaymentUri, findRecoverableUpiOrder } from '../utils/payment';
 
 const UPI_ID = '8709227563-6@ybl';
 
@@ -53,13 +56,10 @@ export function CheckoutPage() {
     demoCreds?: { providerPaymentId: string; providerSignature: string };
   } | null>(null);
 
-  // Sync browser/website Back button from Payment step back to Checkout form
-  useEffect(() => {
-    if (location.hash !== '#payment' && (upiStep || simStep)) {
-      setUpiStep(null);
-      setSimStep(null);
-    }
-  }, [location.hash, upiStep, simStep]);
+  const paymentOrderId = location.hash.startsWith('#payment=')
+    ? location.hash.slice('#payment='.length)
+    : null;
+  const isPaymentHash = location.hash === '#payment' || Boolean(paymentOrderId);
 
   const idempotencyKey = useMemo(
     () => `idem_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
@@ -76,6 +76,70 @@ export function CheckoutPage() {
       ).data.data,
     enabled: Boolean(cart.canteenId),
   });
+
+  const {
+    data: paymentOrder,
+    isLoading: paymentOrderLoading,
+    isError: paymentOrderError,
+  } = useQuery<Order | null>({
+    queryKey: ['checkout-payment-order', paymentOrderId ?? 'latest-upi'],
+    queryFn: async () => {
+      if (paymentOrderId) {
+        return (await apiClient.get(`/orders/${encodeURIComponent(paymentOrderId)}`)).data
+          .data as Order;
+      }
+
+      const response = await apiClient.get('/orders/my-orders', { params: { limit: 50 } });
+      return findRecoverableUpiOrder(response.data.data as Order[]);
+    },
+    enabled: isPaymentHash && !upiStep && !simStep,
+  });
+
+  useEffect(() => {
+    if (isPaymentHash && paymentOrder) {
+      if (upiStep?.orderId === paymentOrder.id) {
+        if (!paymentOrderId) {
+          navigate(`/checkout#payment=${encodeURIComponent(paymentOrder.id)}`, { replace: true });
+        }
+        return;
+      }
+
+      if (paymentOrder.payment?.method !== 'UPI' || paymentOrder.status === 'CANCELLED') {
+        showToast('No pending UPI payment was found for this order.', 'error');
+        navigate('/orders', { replace: true });
+        return;
+      }
+      if (paymentOrder.payment.status === 'SUCCESS') {
+        navigate(`/orders/${paymentOrder.id}/track`, { replace: true });
+        return;
+      }
+
+      setUpiStep({
+        orderId: paymentOrder.id,
+        orderNumber: paymentOrder.orderNumber,
+        tokenCode: paymentOrder.token?.tokenCode ?? '',
+        amount: paymentOrder.totalAmount,
+      });
+      setUtrNumber(paymentOrder.payment.utrNumber ?? '');
+      if (!paymentOrderId) {
+        navigate(`/checkout#payment=${encodeURIComponent(paymentOrder.id)}`, { replace: true });
+      }
+      return;
+    }
+
+    if (!isPaymentHash && (upiStep || simStep)) {
+      setUpiStep(null);
+      setSimStep(null);
+    }
+  }, [isPaymentHash, navigate, paymentOrder, paymentOrderId, showToast, simStep, upiStep]);
+
+  useEffect(() => {
+    if (selectedSlotId && slots.some((slot) => slot.id === selectedSlotId && !slot.isFull)) {
+      return;
+    }
+
+    setSelectedSlotId(slots.find((slot) => !slot.isFull)?.id ?? '');
+  }, [selectedSlotId, slots]);
 
   const handlePlaceOrder = async () => {
     if (!cart.canteenId || cart.items.length === 0) return;
@@ -117,7 +181,7 @@ export function CheckoutPage() {
           tokenCode: createdOrder.token?.tokenCode ?? '',
           amount: createdOrder.totalAmount,
         });
-        navigate('/checkout#payment');
+        navigate(`/checkout#payment=${encodeURIComponent(createdOrder.id)}`);
         return;
       }
 
@@ -205,7 +269,7 @@ export function CheckoutPage() {
     );
   };
 
-  if (cart.items.length === 0 && !simStep && !upiStep) {
+  if (cart.items.length === 0 && !simStep && !upiStep && !isPaymentHash) {
     return (
       <MainLayout>
         <EmptyState
@@ -223,7 +287,27 @@ export function CheckoutPage() {
         <h1 className="text-2xl font-extrabold text-slate-900">Checkout</h1>
 
         {/* ───── UPI QR Code Scan & Pay Step ───── */}
-        {upiStep ? (
+        {isPaymentHash && !upiStep && !simStep ? (
+          <Card className="p-6 sm:p-8 max-w-lg mx-auto space-y-4">
+            <h2 className="text-lg font-bold text-slate-900">
+              {paymentOrderLoading
+                ? 'Restoring your payment...'
+                : paymentOrderError
+                ? 'Could not load this payment'
+                : paymentOrder
+                ? 'Restoring your payment...'
+                : 'No pending UPI payment found'}
+            </h2>
+            <p className="text-sm text-slate-600">
+              {paymentOrderLoading || paymentOrder
+                ? 'Please wait while we load your order details.'
+                : 'Your order may already be paid, cancelled, or unavailable. Check your orders for its latest status.'}
+            </p>
+            {!paymentOrderLoading && !paymentOrder && (
+              <Button onClick={() => navigate('/orders')}>View Orders</Button>
+            )}
+          </Card>
+        ) : upiStep ? (
           <Card className="p-6 sm:p-8 max-w-lg mx-auto space-y-5 border-2 border-brand-200">
             <div className="text-center space-y-1">
               <Badge variant="brand">Pay via UPI / Scan &amp; Pay</Badge>
@@ -244,18 +328,24 @@ export function CheckoutPage() {
 
             {/* Instruction */}
             <p className="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200 text-center leading-relaxed">
-              Scan the QR code using PhonePe, Google Pay, Paytm, or any
-              supported UPI application to complete your payment.
+              Scan this order-specific QR code using PhonePe, Google Pay, Paytm, or any
+              supported UPI application to pay the amount shown.
             </p>
 
-            {/* QR Code Image */}
+            {/* Order-specific UPI payment QR */}
             <div className="flex justify-center">
               <div className="rounded-2xl border-2 border-slate-200 bg-white p-3 shadow-sm inline-block">
-                <img
-                  src="/assets/phonepe-qr.jpg"
-                  alt="PhonePe UPI QR Code"
-                  className="w-56 h-56 object-contain block"
-                  draggable={false}
+                <QRCodeSVG
+                  value={buildUpiPaymentUri({
+                    payeeAddress: UPI_ID,
+                    payeeName: 'Ayush Raj',
+                    amount: upiStep.amount,
+                    orderId: upiStep.orderId,
+                    orderNumber: upiStep.orderNumber,
+                  })}
+                  size={224}
+                  level="M"
+                  title={`UPI payment QR for order ${upiStep.orderNumber}`}
                 />
               </div>
             </div>
@@ -373,6 +463,9 @@ export function CheckoutPage() {
                     Select Pickup Time Slot
                   </h2>
                 </div>
+                <p className="text-xs text-slate-500">
+                  Your earliest available time is selected automatically. You can choose another slot below.
+                </p>
                 {slotsLoading ? (
                   <LoadingSkeleton rows={2} />
                 ) : (
@@ -538,6 +631,7 @@ export function CheckoutPage() {
                 className="w-full"
                 size="lg"
                 loading={placing}
+                disabled={slotsLoading || (slots.length > 0 && !selectedSlotId)}
                 onClick={() => void handlePlaceOrder()}
               >
                 {paymentMethod === 'CASH'
