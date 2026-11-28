@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Clock,
+  Copy,
   CreditCard,
   ShieldCheck,
   Smartphone,
@@ -18,6 +19,8 @@ import { MainLayout } from '../layouts/MainLayout';
 import { Badge, Card, EmptyState, LoadingSkeleton } from '../components/ui/Primitives';
 import { Button } from '../components/ui/Button';
 
+const UPI_ID = '8709227563-6@ybl';
+
 export function CheckoutPage() {
   const { cart, giftCode, setGiftCode, refreshCart } = useCart();
   const { showToast } = useToast();
@@ -29,7 +32,17 @@ export function CheckoutPage() {
   const [notes, setNotes] = useState('');
   const [placing, setPlacing] = useState(false);
 
-  // Payment simulation modal state
+  // UPI QR scan state: shown after order is placed with UPI method
+  const [upiStep, setUpiStep] = useState<{
+    orderId: string;
+    orderNumber: string;
+    tokenCode: string;
+    amount: number;
+  } | null>(null);
+  const [utrNumber, setUtrNumber] = useState('');
+  const [upiSubmitting, setUpiSubmitting] = useState(false);
+
+  // Payment simulation modal state (for MOCK_PAYMENT)
   const [simStep, setSimStep] = useState<{
     orderId: string;
     orderNumber: string;
@@ -87,7 +100,18 @@ export function CheckoutPage() {
         return;
       }
 
-      // Initialize payment gateway order (Mock simulation or Razorpay-ready)
+      if (paymentMethod === 'UPI') {
+        // Show UPI QR code for the customer to scan and pay
+        setUpiStep({
+          orderId: createdOrder.id,
+          orderNumber: createdOrder.orderNumber,
+          tokenCode: createdOrder.token?.tokenCode ?? '',
+          amount: createdOrder.totalAmount,
+        });
+        return;
+      }
+
+      // MOCK_PAYMENT: Initialize payment gateway simulation
       const payRes = await apiClient.post('/payments/create', {
         orderId: createdOrder.id,
       });
@@ -138,7 +162,39 @@ export function CheckoutPage() {
     }
   };
 
-  if (cart.items.length === 0 && !simStep) {
+  const handleUpiSubmit = async () => {
+    if (!upiStep) return;
+    setUpiSubmitting(true);
+    try {
+      await apiClient.post('/payments/upi/submit', {
+        orderId: upiStep.orderId,
+        utrNumber: utrNumber.trim() || undefined,
+      });
+
+      await refreshCart();
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+      showToast(
+        `Payment submitted! Token ${upiStep.tokenCode} will activate once verified.`,
+        'success'
+      );
+      const targetId = upiStep.orderId;
+      setUpiStep(null);
+      navigate(`/orders/${targetId}/track`);
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to submit UPI payment.'), 'error');
+    } finally {
+      setUpiSubmitting(false);
+    }
+  };
+
+  const handleCopyUpiId = () => {
+    navigator.clipboard.writeText(UPI_ID).then(
+      () => showToast('UPI ID copied to clipboard!', 'success'),
+      () => showToast('Could not copy. Please copy manually.', 'error')
+    );
+  };
+
+  if (cart.items.length === 0 && !simStep && !upiStep) {
     return (
       <MainLayout>
         <EmptyState
@@ -155,7 +211,109 @@ export function CheckoutPage() {
       <div className="mx-auto max-w-4xl space-y-6">
         <h1 className="text-2xl font-extrabold text-slate-900">Checkout</h1>
 
-        {simStep ? (
+        {/* ───── UPI QR Code Scan & Pay Step ───── */}
+        {upiStep ? (
+          <Card className="p-6 sm:p-8 max-w-lg mx-auto space-y-5 border-2 border-brand-200">
+            <div className="text-center space-y-1">
+              <Badge variant="brand">Pay via UPI / Scan &amp; Pay</Badge>
+              <h2 className="mt-2 text-xl font-extrabold text-slate-900">
+                Complete Payment for {upiStep.orderNumber}
+              </h2>
+            </div>
+
+            {/* Amount */}
+            <div className="rounded-xl bg-brand-50 border border-brand-200 px-4 py-3 text-center">
+              <p className="text-xs font-semibold text-brand-700 uppercase tracking-wide">
+                Total Payable Amount
+              </p>
+              <p className="text-3xl font-extrabold text-slate-900 mt-0.5">
+                {formatCurrency(upiStep.amount)}
+              </p>
+            </div>
+
+            {/* Instruction */}
+            <p className="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200 text-center leading-relaxed">
+              Scan the QR code using PhonePe, Google Pay, Paytm, or any
+              supported UPI application to complete your payment.
+            </p>
+
+            {/* QR Code Image */}
+            <div className="flex justify-center">
+              <div className="rounded-2xl border-2 border-slate-200 bg-white p-3 shadow-sm inline-block">
+                <img
+                  src="/assets/phonepe-qr.jpg"
+                  alt="PhonePe UPI QR Code"
+                  className="w-56 h-56 object-contain block"
+                  draggable={false}
+                />
+              </div>
+            </div>
+
+            {/* UPI ID + Copy */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] text-slate-500 font-medium">UPI ID</p>
+                <p className="text-sm font-bold text-slate-900 select-all">{UPI_ID}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyUpiId}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100 transition-colors shrink-0"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy UPI ID
+              </button>
+            </div>
+
+            {/* Optional UTR */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                UPI Transaction Reference / UTR Number{' '}
+                <span className="font-normal text-slate-400">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={utrNumber}
+                onChange={(e) => setUtrNumber(e.target.value)}
+                placeholder="e.g., 123456789012"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-brand-600 focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Providing the UTR helps our team verify your payment faster.
+              </p>
+            </div>
+
+            {/* Note about verification */}
+            <p className="text-xs text-amber-700 bg-amber-50 rounded-xl px-3 py-2.5 border border-amber-200 leading-relaxed">
+              <strong>Note:</strong> Clicking the button below marks your payment
+              as <em>pending verification</em>. Your order token will be
+              activated once our team confirms the payment — usually within a
+              few minutes.
+            </p>
+
+            <Button
+              className="w-full"
+              size="lg"
+              loading={upiSubmitting}
+              onClick={() => void handleUpiSubmit()}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              I Have Completed Payment
+            </Button>
+
+            <button
+              type="button"
+              className="w-full text-xs text-slate-400 hover:text-slate-600 transition-colors"
+              onClick={() => {
+                setUpiStep(null);
+                navigate('/cart');
+              }}
+            >
+              Cancel and return to cart
+            </button>
+          </Card>
+        ) : simStep ? (
+          /* ───── Mock Payment Simulation Step ───── */
           <Card className="p-6 sm:p-8 max-w-lg mx-auto space-y-5 border-2 border-brand-200">
             <div className="flex items-center justify-between">
               <div>
@@ -193,6 +351,7 @@ export function CheckoutPage() {
             </div>
           </Card>
         ) : (
+          /* ───── Main Checkout Form ───── */
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2 space-y-6">
               {/* Pickup Slot */}
@@ -263,8 +422,8 @@ export function CheckoutPage() {
                     },
                     {
                       id: 'UPI' as PaymentMethod,
-                      label: 'Razorpay / UPI (Sandbox)',
-                      sub: 'UPI-ready payment adapter (simulated in dev mode)',
+                      label: 'Pay via UPI / Scan & Pay',
+                      sub: 'Scan PhonePe QR code — works with Google Pay, Paytm & all UPI apps',
                       icon: Smartphone,
                     },
                   ].map((opt) => {
@@ -311,6 +470,7 @@ export function CheckoutPage() {
               </Card>
             </div>
 
+            {/* Order Total */}
             <Card className="p-5 h-fit space-y-4">
               <h2 className="text-base font-bold text-slate-900">Order Total</h2>
               <div className="space-y-2 text-xs text-slate-600">
@@ -363,6 +523,8 @@ export function CheckoutPage() {
               >
                 {paymentMethod === 'CASH'
                   ? 'Confirm Order & Get Token'
+                  : paymentMethod === 'UPI'
+                  ? 'Place Order & Scan QR to Pay'
                   : 'Place Order & Pay'}
               </Button>
             </Card>

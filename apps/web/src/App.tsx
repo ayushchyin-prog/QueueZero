@@ -34,6 +34,9 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      refetchInterval: 7000,
+      refetchIntervalInBackground: false,
+      placeholderData: (prev: unknown) => prev,
     },
   },
 });
@@ -112,6 +115,10 @@ export function App() {
                           <CheckoutPage />
                         </ProtectedRoute>
                       }
+                    />
+                    <Route
+                      path="/payment/:orderId"
+                      element={<Navigate to="/checkout" replace />}
                     />
                     <Route
                       path="/orders"
