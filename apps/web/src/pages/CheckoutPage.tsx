@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -25,6 +25,7 @@ export function CheckoutPage() {
   const { cart, giftCode, setGiftCode, refreshCart } = useCart();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
@@ -51,6 +52,14 @@ export function CheckoutPage() {
     amount: number;
     demoCreds?: { providerPaymentId: string; providerSignature: string };
   } | null>(null);
+
+  // Sync browser/website Back button from Payment step back to Checkout form
+  useEffect(() => {
+    if (location.hash !== '#payment' && (upiStep || simStep)) {
+      setUpiStep(null);
+      setSimStep(null);
+    }
+  }, [location.hash, upiStep, simStep]);
 
   const idempotencyKey = useMemo(
     () => `idem_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
@@ -108,6 +117,7 @@ export function CheckoutPage() {
           tokenCode: createdOrder.token?.tokenCode ?? '',
           amount: createdOrder.totalAmount,
         });
+        navigate('/checkout#payment');
         return;
       }
 
@@ -125,6 +135,7 @@ export function CheckoutPage() {
         amount: createdOrder.totalAmount,
         demoCreds: gw.demoPaymentCredentials,
       });
+      navigate('/checkout#payment');
     } catch (err) {
       showToast(getErrorMessage(err, 'Unable to place order.'), 'error');
     } finally {

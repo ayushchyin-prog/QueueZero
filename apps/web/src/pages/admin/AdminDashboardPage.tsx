@@ -114,6 +114,16 @@ export function AdminDashboardPage() {
     onError: (err) => showToast(getErrorMessage(err), 'error'),
   });
 
+  const toggleSpecialMutation = useMutation({
+    mutationFn: async ({ id, isSpecial }: { id: string; isSpecial: boolean }) =>
+      apiClient.patch(`/menu/${id}/special`, { isSpecial }),
+    onSuccess: (res) => {
+      showToast(res.data.message, 'success');
+      void queryClient.invalidateQueries({ queryKey: ['menu'] });
+    },
+    onError: (err) => showToast(getErrorMessage(err), 'error'),
+  });
+
   return (
     <StaffLayout>
       <div className="space-y-6">
@@ -269,31 +279,50 @@ export function AdminDashboardPage() {
                     Quick Menu Stock Control ({menuItems.length})
                   </h2>
                   <div className="space-y-2">
-                    {menuItems.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2 text-sm"
-                      >
-                        <div>
-                          <p className="font-semibold text-slate-900">{m.name}</p>
-                          <p className="text-xs text-slate-500">
-                            {formatCurrency(m.price)} • {m.category.name}
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant={m.isAvailable ? 'outline' : 'primary'}
-                          onClick={() =>
-                            toggleMenuMutation.mutate({
-                              id: m.id,
-                              isAvailable: !m.isAvailable,
-                            })
-                          }
+                    {menuItems.map((m) => {
+                      const isSpecial =
+                        m.category.slug === 'todays-special' ||
+                        m.tags?.includes("Today's Special");
+                      return (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 text-sm"
                         >
-                          {m.isAvailable ? 'In Stock' : 'Out of Stock'}
-                        </Button>
-                      </div>
-                    ))}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 truncate">{m.name}</p>
+                            <p className="text-xs text-slate-500">
+                              {formatCurrency(m.price)} • {m.category.name}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Button
+                              size="sm"
+                              variant={isSpecial ? 'primary' : 'outline'}
+                              onClick={() =>
+                                toggleSpecialMutation.mutate({
+                                  id: m.id,
+                                  isSpecial: !isSpecial,
+                                })
+                              }
+                            >
+                              {isSpecial ? "Special ★" : "+ Special"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant={m.isAvailable ? 'outline' : 'primary'}
+                              onClick={() =>
+                                toggleMenuMutation.mutate({
+                                  id: m.id,
+                                  isAvailable: !m.isAvailable,
+                                })
+                              }
+                            >
+                              {m.isAvailable ? 'In Stock' : 'Out of Stock'}
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </Card>
               </div>

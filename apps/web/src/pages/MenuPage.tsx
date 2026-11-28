@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Leaf, Search, ShoppingBag } from 'lucide-react';
+import { Leaf, Search, ShoppingBag, Sparkles } from 'lucide-react';
 import { apiClient, getErrorMessage } from '../api/client';
 import { Category, MenuItem } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -197,21 +197,72 @@ export function MenuPage() {
             }
           />
         )}
-        {!isLoading && !isError && menuItems.length > 0 && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {menuItems.map((item) => (
-              <MenuCard
-                key={item.id}
-                item={item}
-                isFavorited={favSet.has(item.id)}
-                onToggleFavorite={
-                  user ? (id) => favMutation.mutate(id) : undefined
-                }
-                onAddToCart={handleAddToCart}
-              />
-            ))}
-          </div>
-        )}
+        {!isLoading && !isError && menuItems.length > 0 && (() => {
+          const specialItems = menuItems.filter(
+            (item) =>
+              item.category.slug === 'todays-special' ||
+              item.tags?.includes("Today's Special")
+          );
+          const showSpecialSection = selectedCategory === '' && specialItems.length > 0;
+          const regularItems = showSpecialSection
+            ? menuItems.filter(
+                (item) =>
+                  item.category.slug !== 'todays-special' &&
+                  !item.tags?.includes("Today's Special")
+              )
+            : menuItems;
+
+          return (
+            <div className="space-y-8">
+              {showSpecialSection && (
+                <section className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-brand-600" />
+                    <h2 className="text-xl font-extrabold text-slate-900">
+                      Today&apos;s Special
+                    </h2>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {specialItems.map((item) => (
+                      <MenuCard
+                        key={item.id}
+                        item={item}
+                        isFavorited={favSet.has(item.id)}
+                        onToggleFavorite={
+                          user ? (id) => favMutation.mutate(id) : undefined
+                        }
+                        onAddToCart={handleAddToCart}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {regularItems.length > 0 && (
+                <section className="space-y-4">
+                  {showSpecialSection && (
+                    <h2 className="text-xl font-extrabold text-slate-900">
+                      All Menu Items
+                    </h2>
+                  )}
+                  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {regularItems.map((item) => (
+                      <MenuCard
+                        key={item.id}
+                        item={item}
+                        isFavorited={favSet.has(item.id)}
+                        onToggleFavorite={
+                          user ? (id) => favMutation.mutate(id) : undefined
+                        }
+                        onAddToCart={handleAddToCart}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </MainLayout>
   );

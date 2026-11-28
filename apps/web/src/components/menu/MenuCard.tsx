@@ -67,6 +67,10 @@ export function MenuCard({
               }`}
             />
           </span>
+          {(item.category.slug === 'todays-special' ||
+            item.tags?.includes("Today's Special")) && (
+            <Badge variant="brand">Today&apos;s Special</Badge>
+          )}
           {!item.isAvailable && <Badge variant="danger">OUT OF STOCK</Badge>}
         </div>
 
