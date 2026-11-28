@@ -1,0 +1,33 @@
+{
+  "name": "smart-canteen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart Campus Canteen Pre-Order, Digital Token & Real-Time Queue System",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,green \"npm run dev --workspace=@smart-canteen/server\" \"npm run dev --workspace=@smart-canteen/web\"",
+    "dev:stack": "node scripts/run-stack.mjs",
+    "build": "npm run build --workspace=@smart-canteen/types && npm run build --workspace=@smart-canteen/shared && npm run build --workspace=@smart-canteen/database && npm run build --workspace=@smart-canteen/server && npm run build --workspace=@smart-canteen/web",
+    "start": "npm run start --workspace=@smart-canteen/server",
+    "lint": "npm run lint --workspace=@smart-canteen/server && npm run lint --workspace=@smart-canteen/web",
+    "test": "npm run test --workspace=@smart-canteen/server && npm run test --workspace=@smart-canteen/web",
+    "db:generate": "npx prisma generate --schema=prisma/schema.prisma",
+    "db:local": "node scripts/local-pg.mjs",
+    "db:migrate": "npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:migrate:dev": "npx prisma migrate dev --schema=prisma/schema.prisma",
+    "db:seed": "npx tsx --env-file=.env prisma/seed.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "embedded-postgres": "^18.7.0-beta.19",
+    "prisma": "^6.2.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

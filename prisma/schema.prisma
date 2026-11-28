@@ -1,0 +1,498 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleType {
+  STUDENT
+  STAFF
+  MANAGER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  RECEIVED
+  PREPARING
+  READY
+  COLLECTED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  MOCK_PAYMENT
+  CASH
+  UPI
+  RAZORPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum InventoryTxType {
+  RESTOCK
+  USAGE
+  ADJUSTMENT
+  WASTE
+}
+
+enum WasteReason {
+  OVERPRODUCTION
+  DAMAGED
+  EXPIRED
+  CUSTOMER_CANCELLATION
+}
+
+enum NotificationType {
+  ORDER_PLACED
+  ORDER_RECEIVED
+  ORDER_PREPARING
+  ORDER_READY
+  ORDER_COLLECTED
+  ORDER_CANCELLED
+  PAYMENT_SUCCESS
+  LOW_STOCK
+}
+
+enum GiftRewardType {
+  DISCOUNT
+  CASHBACK
+}
+
+model User {
+  id             String         @id @default(uuid())
+  email          String         @unique
+  passwordHash   String
+  name           String
+  phone          String?
+  role           RoleType       @default(STUDENT)
+  isActive       Boolean        @default(true)
+  studentProfile StudentProfile?
+  staffProfile   StaffProfile?
+  refreshTokens  RefreshToken[]
+  carts          Cart[]
+  orders         Order[]
+  notifications  Notification[]
+  reviews        Review[]
+  favoriteItems  FavoriteItem[]
+  inventoryTxs   InventoryTransaction[]
+  wasteRecords   WasteRecord[]
+  auditLogs      AuditLog[]     @relation("AuditActor")
+  giftCards      GiftScratchCard[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([email])
+  @@index([role])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model StudentProfile {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rollNumber String   @unique
+  department String
+  year       Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model StaffProfile {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeCode String   @unique
+  designation  String
+  canteenId    String
+  canteen      Canteen  @relation(fields: [canteenId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([canteenId])
+}
+
+model Canteen {
+  id             String          @id @default(uuid())
+  name           String          @unique
+  code           String          @unique
+  location       String
+  description    String?
+  openingTime    String          @default("07:30")
+  closingTime    String          @default("21:30")
+  isActive       Boolean         @default(true)
+  acceptsCash    Boolean         @default(true)
+  counters       Counter[]
+  staff          StaffProfile[]
+  menuItems      MenuItem[]
+  inventoryItems InventoryItem[]
+  pickupSlots    PickupSlot[]
+  carts          Cart[]
+  orders         Order[]
+  wasteRecords   WasteRecord[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model Counter {
+  id        String   @id @default(uuid())
+  canteenId String
+  canteen   Canteen  @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  name      String
+  code      String
+  isActive  Boolean  @default(true)
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([canteenId, code])
+  @@index([canteenId])
+}
+
+model Category {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  slug      String     @unique
+  sortOrder Int        @default(0)
+  isActive  Boolean    @default(true)
+  menuItems MenuItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model MenuItem {
+  id              String         @id @default(uuid())
+  canteenId       String
+  canteen         Canteen        @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  categoryId      String
+  category        Category       @relation(fields: [categoryId], references: [id])
+  name            String
+  slug            String         @unique
+  description     String
+  price           Float
+  imageUrl        String?
+  prepTimeMins    Int            @default(8)
+  isVeg           Boolean        @default(true)
+  isAvailable     Boolean        @default(true)
+  ratingAvg       Float          @default(4.5)
+  ratingCount     Int            @default(0)
+  tags            String[]       @default([])
+  linkedInventory InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
+  inventoryItemId String?
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  favoriteItems   FavoriteItem[]
+  wasteRecords    WasteRecord[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([canteenId, isAvailable])
+  @@index([categoryId])
+}
+
+model InventoryItem {
+  id           String                 @id @default(uuid())
+  canteenId    String
+  canteen      Canteen                @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  name         String
+  sku          String
+  currentStock Float
+  minStock     Float
+  unit         String
+  linkedMenus  MenuItem[]
+  transactions InventoryTransaction[]
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@unique([canteenId, sku])
+  @@index([canteenId])
+}
+
+model InventoryTransaction {
+  id              String          @id @default(uuid())
+  inventoryItemId String
+  inventoryItem   InventoryItem   @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  type            InventoryTxType
+  quantityDelta   Float
+  previousStock   Float
+  newStock        Float
+  reason          String?
+  createdById     String?
+  createdBy       User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime        @default(now())
+
+  @@index([inventoryItemId])
+}
+
+model Cart {
+  id        String     @id @default(uuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canteenId String
+  canteen   Canteen    @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([userId, canteenId])
+  @@index([userId])
+}
+
+model CartItem {
+  id         String   @id @default(uuid())
+  cartId     String
+  cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  quantity   Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([cartId, menuItemId])
+  @@index([cartId])
+}
+
+model PickupSlot {
+  id          String   @id @default(uuid())
+  canteenId   String
+  canteen     Canteen  @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  slotDate    DateTime
+  startTime   String
+  endTime     String
+  label       String
+  maxCapacity Int      @default(25)
+  bookedCount Int      @default(0)
+  isActive    Boolean  @default(true)
+  orders      Order[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([canteenId, slotDate, startTime])
+  @@index([canteenId, slotDate])
+}
+
+model Order {
+  id                  String               @id @default(uuid())
+  orderNumber         String               @unique
+  idempotencyKey      String?              @unique
+  userId              String
+  user                User                 @relation(fields: [userId], references: [id])
+  canteenId           String
+  canteen             Canteen              @relation(fields: [canteenId], references: [id])
+  counterId           String?
+  counter             Counter?             @relation(fields: [counterId], references: [id])
+  pickupSlotId        String?
+  pickupSlot          PickupSlot?          @relation(fields: [pickupSlotId], references: [id])
+  status              OrderStatus          @default(PLACED)
+  subtotal            Float
+  discountAmount      Float                @default(0)
+  cashbackAmount      Float                @default(0)
+  promoCodeApplied    String?
+  taxAmount           Float                @default(0)
+  totalAmount         Float
+  specialInstructions String?
+  cancellationReason  String?
+  estimatedReadyAt    DateTime?
+  receivedAt          DateTime?
+  preparingAt         DateTime?
+  readyAt             DateTime?
+  collectedAt         DateTime?
+  cancelledAt         DateTime?
+  items               OrderItem[]
+  statusHistory       OrderStatusHistory[]
+  payment             Payment?
+  token               Token?
+  review              Review?
+  earnedGiftCard      GiftScratchCard?     @relation("EarnedGiftCard")
+  redeemedGiftCard    GiftScratchCard?     @relation("RedeemedGiftCard")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([canteenId, status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  itemName   String
+  unitPrice  Float
+  quantity   Int
+  totalPrice Float
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
+  @@index([menuItemId])
+}
+
+model OrderStatusHistory {
+  id          String       @id @default(uuid())
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus  OrderStatus?
+  toStatus    OrderStatus
+  changedById String?
+  note        String?
+  createdAt   DateTime     @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  orderId           String        @unique
+  order             Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method            PaymentMethod
+  status            PaymentStatus @default(PENDING)
+  amount            Float
+  currency          String        @default("INR")
+  provider          String        @default("mock")
+  providerOrderId   String?
+  providerPaymentId String?
+  providerSignature String?
+  failureReason     String?
+  paidAt            DateTime?
+  refundedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model Token {
+  id           String    @id @default(uuid())
+  orderId      String    @unique
+  order        Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tokenCode    String    @unique
+  qrSignature  String    @unique
+  expiresAt    DateTime
+  isCollected  Boolean   @default(false)
+  collectedAt  DateTime?
+  verifiedById String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([tokenCode])
+  @@index([qrSignature])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead, createdAt])
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model WasteRecord {
+  id           String      @id @default(uuid())
+  canteenId    String
+  canteen      Canteen     @relation(fields: [canteenId], references: [id], onDelete: Cascade)
+  menuItemId   String?
+  menuItem     MenuItem?   @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  itemName     String
+  preparedQty  Int
+  soldQty      Int
+  wastedQty    Int
+  wastePct     Float
+  reason       WasteReason
+  notes        String?
+  recordedById String?
+  recordedBy   User?       @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  recordedDate DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+
+  @@index([canteenId, recordedDate])
+}
+
+model FavoriteItem {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, menuItemId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String
+  oldValue  Json?
+  newValue  Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model GiftScratchCard {
+  id             String         @id @default(uuid())
+  userId         String
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceOrderId  String         @unique
+  sourceOrder    Order          @relation("EarnedGiftCard", fields: [sourceOrderId], references: [id], onDelete: Cascade)
+  usedOrderId    String?        @unique
+  usedOrder      Order?         @relation("RedeemedGiftCard", fields: [usedOrderId], references: [id], onDelete: SetNull)
+  code           String         @unique
+  rewardType     GiftRewardType
+  rewardValue    Float
+  minOrderAmount Float          @default(50)
+  isScratched    Boolean        @default(false)
+  scratchedAt    DateTime?
+  isRedeemed     Boolean        @default(false)
+  redeemedAt     DateTime?
+  expiresAt      DateTime
+  createdAt      DateTime       @default(now())
+
+  @@index([userId, isRedeemed])
+}

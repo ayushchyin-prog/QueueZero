@@ -1,0 +1,60 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: smart_canteen_db
+    environment:
+      POSTGRES_USER: canteen_user
+      POSTGRES_PASSWORD: canteen_password
+      POSTGRES_DB: smart_canteen
+    ports:
+      - '5432:5432'
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U canteen_user -d smart_canteen']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ai-service:
+    build:
+      context: ./apps/ai-service
+    container_name: smart_canteen_ai
+    ports:
+      - '8000:8000'
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    container_name: smart_canteen_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: postgresql://canteen_user:canteen_password@postgres:5432/smart_canteen?schema=public
+      CLIENT_URL: http://localhost:3000
+      JWT_SECRET: replace-with-production-jwt-secret-min-32-chars
+      JWT_REFRESH_SECRET: replace-with-production-refresh-secret-min-32-chars
+      QR_SIGNING_SECRET: replace-with-production-qr-secret-min-32-chars
+      PAYMENT_PROVIDER: mock
+      AI_SERVICE_URL: http://ai-service:8000
+    ports:
+      - '5000:5000'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: smart_canteen_web
+    depends_on:
+      - server
+    ports:
+      - '3000:80'
+
+volumes:
+  pg_data:

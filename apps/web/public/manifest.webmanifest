@@ -1,0 +1,16 @@
+{
+  "name": "CampusBite — Smart Campus Canteen",
+  "short_name": "CampusBite",
+  "description": "Pre-order campus canteen food, track live kitchen queue, and pick up with QR digital tokens.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#ea580c",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
