@@ -500,8 +500,16 @@ export function CheckoutPage() {
                     <span>-{formatCurrency(cart.discountAmount!)}</span>
                   </div>
                 )}
+                <div className="flex justify-between text-slate-500 text-xs">
+                  <span>CGST (2.5%)</span>
+                  <span>{formatCurrency(cart.cgstAmount ?? cart.taxAmount / 2)}</span>
+                </div>
+                <div className="flex justify-between text-slate-500 text-xs">
+                  <span>SGST (2.5%)</span>
+                  <span>{formatCurrency(cart.sgstAmount ?? cart.taxAmount / 2)}</span>
+                </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>Taxes (5%)</span>
+                  <span>Total GST (5%)</span>
                   <span>{formatCurrency(cart.taxAmount)}</span>
                 </div>
                 <div className="flex justify-between text-base font-extrabold text-slate-900 pt-1">

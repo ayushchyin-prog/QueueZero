@@ -25,7 +25,7 @@ export function OrderTrackPage() {
     queryKey: ['order', id],
     queryFn: async () => (await apiClient.get(`/orders/${id}`)).data.data,
     enabled: Boolean(id),
-    refetchInterval: 15000, // Fallback sync alongside live Socket.IO
+    refetchInterval: 7000, // Fallback sync alongside live Socket.IO
   });
 
   const cancelMutation = useMutation({
@@ -149,6 +149,18 @@ export function OrderTrackPage() {
                       <span>First-Order Discount ({order.promoCodeApplied || 'FIRST20'})</span>
                       <span>-{formatCurrency(order.discountAmount!)}</span>
                     </div>
+                  )}
+                  {(order.taxAmount ?? 0) > 0 && (
+                    <>
+                      <div className="flex justify-between text-slate-500 text-xs pt-1">
+                        <span>CGST (2.5%)</span>
+                        <span>{formatCurrency(order.cgstAmount ?? order.taxAmount / 2)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-500 text-xs">
+                        <span>SGST (2.5%)</span>
+                        <span>{formatCurrency(order.sgstAmount ?? order.taxAmount / 2)}</span>
+                      </div>
+                    </>
                   )}
                   <div className="border-t border-slate-100 pt-2 flex justify-between font-bold text-slate-900">
                     <span>Total Paid ({order.payment?.method})</span>
